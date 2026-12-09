@@ -1,0 +1,33 @@
+param(
+    [int[]]$Ports = (5000, 5001, 5002),
+    [int]$Seconds = 300,
+    [switch]$Echo
+)
+
+$clients = foreach ($p in $Ports) {
+    try {
+        $u = [System.Net.Sockets.UdpClient]::new($p)
+        Write-Host "Listening on UDP $p"
+        $u
+    } catch {
+        Write-Warning "UDP $p failed: $($_.Exception.Message)"
+    }
+}
+
+$end = (Get-Date).AddSeconds($Seconds)
+try {
+    while ((Get-Date) -lt $end) {
+        foreach ($u in $clients) {
+            while ($u.Available -gt 0) {
+                $ep = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
+                $data = $u.Receive([ref]$ep)
+                $port = $u.Client.LocalEndPoint.Port
+                "{0:o}  UDP {1} <- {2}  ({3} bytes): {4}" -f (Get-Date), $port, $ep, $data.Length, [Text.Encoding]::ASCII.GetString($data)
+                if ($Echo) { [void]$u.Send($data, $data.Length, $ep) }
+            }
+        }
+        Start-Sleep -Milliseconds 50
+    }
+} finally {
+    $clients | ForEach-Object { $_.Close() }
+}
