@@ -1,0 +1,18 @@
+function Test-Udp {
+    param([string]$ComputerName, [int[]]$Port, [int]$TimeoutMs = 2000)
+    foreach ($p in $Port) {
+        $u = [System.Net.Sockets.UdpClient]::new()
+        $u.Client.ReceiveTimeout = $TimeoutMs
+        $msg = [Text.Encoding]::ASCII.GetBytes("udp-test $p")
+        [void]$u.Send($msg, $msg.Length, $ComputerName, $p)
+        $ep = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
+        try {
+            [void]$u.Receive([ref]$ep)
+            "$p : reply received"
+        } catch {
+            "$p : no reply (blocked, or listener not running with -Echo)"
+        } finally { $u.Close() }
+    }
+}
+
+Test-Udp -ComputerName 10.0.0.5 -Port 5000,5001,5002
